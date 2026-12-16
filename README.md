@@ -31,7 +31,7 @@ Whether transferring original 4K video clips, high-resolution RAW photos, large 
 
 - **Privacy First**: Files stream directly through your local network. Zero external cloud storage, zero tracking, and zero telemetry.
 - **Zero Compression**: 100% byte-for-byte fidelity. Media is never transcoded, recompressed, or downscaled. Original filenames, extensions, and metadata are preserved.
-- **Full Folder & File Support**: Upload individual files or entire folders with nested directory structures using dedicated **Upload Files** and **Upload Folders** selectors.
+- **Full Folder & File Support**: Upload individual files or entire folders with nested directory structures using dedicated **Upload Files** and **Upload Folders** selectors. Choose a persistent **Download Folder** once to save exact nested subfolders and files directly without per-file prompts.
 - **Native Windows Desktop Window**: Runs as a true desktop application on PC — not as a website or browser tab. Opens in its own frameless window with custom application icon.
 - **Automatic Localhost & Wi-Fi Server**: As soon as you open NOVA Drop on PC, the local engine immediately goes live on `0.0.0.0:3000` and automatically copies your Wi-Fi URL to your clipboard.
 - **Multi-Platform Support**:
@@ -49,7 +49,7 @@ Whether transferring original 4K video clips, high-resolution RAW photos, large 
 | Package | Format | Description |
 | :--- | :---: | :--- |
 | **[NOVA-Drop-Setup.exe](https://github.com/patilomkar7570/NOVA-Drop/releases/download/v1.1.0/NOVA-Drop-Setup.exe)** | `.exe` (Installer) | **Windows Desktop Application.** Installs NOVA Drop on your PC with Start Menu & Desktop shortcuts, boxed application icon, bundled server runtime, and a dedicated **"Launch NOVA Drop"** button on completion. |
-| **[NOVA-Drop.apk](https://github.com/patilomkar7570/NOVA-Drop/releases/download/v1.0.0/NOVA-Drop.apk)** | `.apk` (Android) | **Android Mobile App.** Connects over local Wi-Fi, receives original files to your phone's Downloads folder, and uploads files back to your PC. |
+| **Mobile & Other Devices** | Web / QR | No install needed — scan the QR code or open your PC's Wi-Fi URL in Safari, Chrome, or Edge (Android source also available in `android/`). |
 
 ---
 
