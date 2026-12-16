@@ -12,7 +12,7 @@ import {
   Search,
 } from 'lucide-react';
 import { useTransfers } from '../context/TransferContext.js';
-import { formatBytes, formatDate } from '../utils/formatters.js';
+import { formatBytes, formatDate, copyToClipboard } from '../utils/formatters.js';
 import * as api from '../services/api.js';
 
 export const HistoryPage: React.FC = () => {
@@ -36,7 +36,7 @@ export const HistoryPage: React.FC = () => {
   };
 
   const copyHash = (id: string, hash: string) => {
-    navigator.clipboard.writeText(hash);
+    copyToClipboard(hash);
     setCopiedHashId(id);
     setTimeout(() => setCopiedHashId(null), 2000);
   };

@@ -18,7 +18,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { NavPage } from '../types/index.js';
 import { useTransfers } from '../context/TransferContext.js';
-import { formatBytes, formatDate } from '../utils/formatters.js';
+import { formatBytes, formatDate, copyToClipboard } from '../utils/formatters.js';
 import * as api from '../services/api.js';
 
 interface OverviewPageProps {
@@ -35,7 +35,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ onNavigate }) => {
   const qrPairUrl = `${wifiUrl}/?mode=send&host=${hostId}`;
 
   const copyWifiUrl = () => {
-    navigator.clipboard.writeText(wifiUrl);
+    copyToClipboard(wifiUrl);
     setCopiedWifi(true);
     setTimeout(() => setCopiedWifi(false), 2000);
   };

@@ -9,7 +9,7 @@
 
 | File | Platform | Size | SHA-256 Checksum |
 | :--- | :---: | :---: | :--- |
-| **`NOVA-Drop-Setup.exe`** | Windows Installer | 24.2 MB | `90B4CEC07256553BA3EF9006C6E3BD7153F3E3461C6C849C2EF1B40392C89F62` |
+| **`NOVA-Drop-Setup.exe`** | Windows Installer | 24.2 MB | `A927D3B0CF451775D0791D74D45119AF6157E0E50A2040F6441193EEA9FCEDD8` |
 
 ---
 

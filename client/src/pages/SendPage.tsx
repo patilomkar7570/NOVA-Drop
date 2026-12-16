@@ -26,7 +26,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { FileItem } from '../types/index.js';
 import { useTransfers } from '../context/TransferContext.js';
-import { formatBytes, getFileCategory } from '../utils/formatters.js';
+import { formatBytes, getFileCategory, generateLocalId, copyToClipboard } from '../utils/formatters.js';
 import * as api from '../services/api.js';
 import { wsClient } from '../services/websocket.js';
 
@@ -222,7 +222,7 @@ export const SendPage: React.FC = () => {
     if (!items || items.length === 0) return;
 
     const newItems: FileItem[] = items.map(({ file, relativePath }) => ({
-      id: crypto.randomUUID(),
+      id: generateLocalId(),
       file,
       name: file.name,
       relativePath: relativePath || file.webkitRelativePath || file.name,
@@ -392,7 +392,7 @@ export const SendPage: React.FC = () => {
 
   const copyPairingCode = () => {
     if (!activeSession) return;
-    navigator.clipboard.writeText(activeSession.pairingCode);
+    copyToClipboard(activeSession.pairingCode);
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2000);
   };
@@ -412,7 +412,7 @@ export const SendPage: React.FC = () => {
   const copyDirectLink = () => {
     if (!activeSession) return;
     const url = getDirectLink();
-    navigator.clipboard.writeText(url);
+    copyToClipboard(url);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
   };
