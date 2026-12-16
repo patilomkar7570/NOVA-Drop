@@ -19,6 +19,11 @@ namespace NovaDropLauncher
         [DllImport("Kernel32")]
         private static extern bool SetConsoleCtrlHandler(EventHandler handler, bool add);
 
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        private const int SW_MAXIMIZE = 3;
+
         private delegate bool EventHandler(CtrlType sig);
         private static EventHandler exitHandler;
 
@@ -134,12 +139,37 @@ namespace NovaDropLauncher
             {
                 try
                 {
+                    System.Drawing.Rectangle wa = Screen.PrimaryScreen.WorkingArea;
                     ProcessStartInfo appPsi = new ProcessStartInfo();
                     appPsi.FileName = appBrowserPath;
-                    appPsi.Arguments = "--app=\"" + localUrl + "\" --user-data-dir=\"" + dataDir + "\" --window-size=1260,840";
+                    appPsi.Arguments = string.Format(
+                        "--app=\"{0}\" --user-data-dir=\"{1}\" --start-maximized --window-position={2},{3} --window-size={4},{5}",
+                        localUrl, dataDir, wa.Left, wa.Top, wa.Width, wa.Height
+                    );
+                    appPsi.WindowStyle = ProcessWindowStyle.Maximized;
                     appPsi.UseShellExecute = false;
 
                     windowProcess = Process.Start(appPsi);
+
+                    // Ensure window maximizes cleanly above the taskbar even if browser profile had prior bounds
+                    if (windowProcess != null)
+                    {
+                        try
+                        {
+                            windowProcess.WaitForInputIdle(3000);
+                            for (int i = 0; i < 15; i++)
+                            {
+                                windowProcess.Refresh();
+                                if (windowProcess.MainWindowHandle != IntPtr.Zero)
+                                {
+                                    ShowWindow(windowProcess.MainWindowHandle, SW_MAXIMIZE);
+                                    break;
+                                }
+                                Thread.Sleep(150);
+                            }
+                        }
+                        catch { }
+                    }
                 }
                 catch
                 {
