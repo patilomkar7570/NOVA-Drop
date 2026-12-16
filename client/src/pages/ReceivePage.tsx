@@ -16,10 +16,19 @@ import {
   Download,
   Loader2,
   Folder,
+  FolderOpen,
   Archive as ArchiveIcon,
   QrCode,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import {
+  isDirectoryPickerSupported,
+  getSavedDownloadDirectory,
+  pickDownloadDirectory,
+  clearSavedDownloadDirectory,
+  ensureDirectoryPermission,
+  saveResponseToDirectory,
+} from '../utils/directoryStorage.js';
 import { useTransfers } from '../context/TransferContext.js';
 import { formatBytes, formatPairingCode, getFileCategory } from '../utils/formatters.js';
 import * as api from '../services/api.js';
@@ -61,8 +70,34 @@ export const ReceivePage: React.FC = () => {
   const [isAccepted, setIsAccepted] = useState(false);
   const [isDownloadingAll, setIsDownloadingAll] = useState(false);
   const [transferSuccess, setTransferSuccess] = useState(false);
+  const [downloadDirHandle, setDownloadDirHandle] = useState<FileSystemDirectoryHandle | null>(null);
+  const dirPickerSupported = isDirectoryPickerSupported();
 
   const isReceiverSession = activeSession && activeSessionRole === 'receiver';
+
+  useEffect(() => {
+    if (dirPickerSupported) {
+      getSavedDownloadDirectory().then((h) => {
+        if (h) setDownloadDirHandle(h);
+      });
+    }
+  }, [dirPickerSupported]);
+
+  const handleChooseDownloadFolder = async () => {
+    try {
+      const handle = await pickDownloadDirectory();
+      if (handle) {
+        setDownloadDirHandle(handle);
+      }
+    } catch (err) {
+      console.error('Failed to pick download folder:', err);
+    }
+  };
+
+  const handleClearDownloadFolder = async () => {
+    await clearSavedDownloadDirectory();
+    setDownloadDirHandle(null);
+  };
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -193,13 +228,95 @@ export const ReceivePage: React.FC = () => {
     };
   }, [isReceiverSession, activeSession]);
 
-  // When Accept is clicked, automatically download incoming files
+  // Save all incoming files directly into the user's chosen destination folder,
+  // preserving exact nested subfolder hierarchies with zero per-file prompts.
+  const saveAllToDirectory = async (rootHandle: FileSystemDirectoryHandle) => {
+    if (!activeSession || incomingFiles.length === 0) return;
+    setIsDownloadingAll(true);
+
+    try {
+      for (const f of incomingFiles) {
+        setIncomingFiles((prev) =>
+          prev.map((item) =>
+            item.id === f.id ? { ...item, status: 'downloading', progressPercent: 5 } : item
+          )
+        );
+
+        const url = api.getDownloadUrl(activeSession.id, f.id);
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Failed to fetch ${f.name}`);
+
+        const sha = await saveResponseToDirectory(
+          rootHandle,
+          f.relativePath || f.name,
+          res,
+          (loaded, total) => {
+            const percent = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 50;
+            setIncomingFiles((prev) =>
+              prev.map((item) =>
+                item.id === f.id ? { ...item, progressPercent: percent } : item
+              )
+            );
+          }
+        );
+
+        await api.verifyTransfer(activeSession.id, f.id, sha || f.sha256);
+
+        setIncomingFiles((prev) =>
+          prev.map((item) =>
+            item.id === f.id
+              ? { ...item, downloaded: true, status: 'verified', progressPercent: 100 }
+              : item
+          )
+        );
+      }
+
+      await refreshHistory();
+      setTransferSuccess(true);
+
+      setTimeout(async () => {
+        try {
+          await api.cancelSession(activeSession.id);
+        } catch {}
+        clearSession();
+        setIncomingFiles([]);
+        setIsAccepted(false);
+        setTransferSuccess(false);
+      }, 4000);
+    } catch (err) {
+      console.error('Failed saving to destination folder:', err);
+      // Fallback to ZIP or individual downloads
+      if (folderCount > 0) {
+        await handleDownloadAllZip();
+      } else {
+        await startDownloadAll();
+      }
+    } finally {
+      setIsDownloadingAll(false);
+    }
+  };
+
+  // When Accept is clicked, automatically save to chosen folder (preserving nested subfolders),
+  // or ZIP if folders exist without a chosen directory, or individual downloads.
   const handleAcceptTransfer = async () => {
     if (!activeSession) return;
     try {
       setIsAccepted(true);
       await api.acceptTransfer(activeSession.id);
-      await startDownloadAll();
+
+      if (downloadDirHandle) {
+        const granted = await ensureDirectoryPermission(downloadDirHandle, true);
+        if (granted) {
+          await saveAllToDirectory(downloadDirHandle);
+          return;
+        }
+      }
+
+      if (folderCount > 0) {
+        await handleDownloadAllZip();
+      } else {
+        await startDownloadAll();
+      }
     } catch (err) {
       console.error('Failed to accept:', err);
     }
@@ -454,6 +571,48 @@ export const ReceivePage: React.FC = () => {
           Connect to a sender by pairing code or direct link to receive original files and folder structures with cryptographic verification.
         </p>
       </div>
+
+      {/* Download Destination Folder Selector (Desktop Chromium browsers) */}
+      {dirPickerSupported && (
+        <div className="p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-card)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-xl bg-[#7C3AED]/15 border border-[#7C3AED]/30 flex items-center justify-center shrink-0 text-[#8B5CF6]">
+              <FolderOpen className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-[var(--text-primary)]">
+                {downloadDirHandle
+                  ? `Saving all downloads to: ${downloadDirHandle.name}`
+                  : 'Choose a Download Folder (Recommended)'}
+              </div>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                {downloadDirHandle
+                  ? 'All received files & nested subfolders will be copied directly into this folder without asking one-by-one.'
+                  : 'Select one folder once — exact nested folders & files will save there automatically without per-file prompts.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleChooseDownloadFolder}
+              className="px-3.5 py-2 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-semibold transition-colors shadow-sm"
+            >
+              {downloadDirHandle ? 'Change Folder' : 'Choose Folder'}
+            </button>
+            {downloadDirHandle && (
+              <button
+                type="button"
+                onClick={handleClearDownloadFolder}
+                className="px-3 py-2 rounded-xl bg-[var(--bg-card-subtle)] hover:bg-[var(--bg-card-hover)] text-[var(--text-secondary)] text-xs font-semibold border border-[var(--border-subtle)] transition-colors"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Code Entry Card (if not connected) */}
       {!isReceiverSession && (
