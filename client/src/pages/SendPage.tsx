@@ -500,7 +500,9 @@ export const SendPage: React.FC = () => {
                   : 'Waiting for Receiver to Connect...'}
               </h3>
               <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                Open NOVA Drop on another device (phone, tablet, PC) and enter the code below.
+                {pairedTargetHostId
+                  ? 'Paired directly with your host PC — files are transferring automatically.'
+                  : 'Open NOVA Drop on another device (phone, tablet, PC) and enter the code below.'}
               </p>
             </div>
 
@@ -513,8 +515,19 @@ export const SendPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Pairing Code, Link & QR Code Controls */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+          {/* Pairing Code, Link & QR Code Controls (hidden when already paired via QR) */}
+          {pairedTargetHostId ? (
+            <div className="p-4 rounded-xl bg-[#10B981]/10 border border-[#10B981]/30 text-[#10B981] flex items-center space-x-3">
+              <CheckCircle2 className="w-5 h-5 shrink-0" />
+              <div>
+                <p className="font-bold text-sm">Paired to Host PC</p>
+                <p className="text-xs opacity-90">
+                  Your files are being sent directly to the paired PC — no pairing code needed.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
             {/* Pairing Code Card */}
             <div className="p-4 rounded-xl bg-[var(--bg-card-subtle)] border border-[var(--border-subtle)] flex items-center justify-between">
               <div>
@@ -567,7 +580,8 @@ export const SendPage: React.FC = () => {
                 </p>
               </div>
             </div>
-          </div>
+            </div>
+          )}
 
           {/* Uploading progress to engine */}
           {isUploadingFiles && (

@@ -14,9 +14,12 @@ interface TransferContextType {
   hostId: string;
   pairedTargetHostId: string | null;
   pairedPeerDevice: string | null;
+  isQrPairedSession: boolean;
   incomingAutoPairCode: string | null;
   clearIncomingAutoPairCode: () => void;
   setPairedTargetHostId: (id: string | null) => void;
+  renamePairedPeerDevice: (name: string) => void;
+  clearPairedPeerDevice: () => void;
   refreshSystemStatus: () => Promise<void>;
   refreshHistory: () => Promise<void>;
   setSession: (session: SessionData | null, role: 'sender' | 'receiver' | null, token: string | null) => void;
@@ -35,9 +38,12 @@ const TransferContext = createContext<TransferContextType>({
   hostId: '',
   pairedTargetHostId: null,
   pairedPeerDevice: null,
+  isQrPairedSession: false,
   incomingAutoPairCode: null,
   clearIncomingAutoPairCode: () => {},
   setPairedTargetHostId: () => {},
+  renamePairedPeerDevice: () => {},
+  clearPairedPeerDevice: () => {},
   refreshSystemStatus: async () => {},
   refreshHistory: async () => {},
   setSession: () => {},
@@ -61,8 +67,38 @@ export const TransferProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return generated;
   });
   const [pairedTargetHostId, setPairedTargetHostId] = useState<string | null>(null);
+  const [pairedPeerRawLabel, setPairedPeerRawLabel] = useState<string | null>(null);
   const [pairedPeerDevice, setPairedPeerDevice] = useState<string | null>(null);
+  const [isQrPairedSession, setIsQrPairedSession] = useState<boolean>(false);
   const [incomingAutoPairCode, setIncomingAutoPairCode] = useState<string | null>(null);
+
+  const getSavedDeviceName = (rawLabel: string): string => {
+    try {
+      const map = JSON.parse(localStorage.getItem('nova_device_names') || '{}');
+      return map[rawLabel] || rawLabel;
+    } catch {
+      return rawLabel;
+    }
+  };
+
+  const renamePairedPeerDevice = (newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    setPairedPeerDevice(trimmed);
+    if (pairedPeerRawLabel) {
+      try {
+        const map = JSON.parse(localStorage.getItem('nova_device_names') || '{}');
+        map[pairedPeerRawLabel] = trimmed;
+        localStorage.setItem('nova_device_names', JSON.stringify(map));
+      } catch {}
+    }
+  };
+
+  const clearPairedPeerDevice = () => {
+    setPairedPeerRawLabel(null);
+    setPairedPeerDevice(null);
+    setIsQrPairedSession(false);
+  };
 
   const refreshSystemStatus = async () => {
     try {
@@ -126,9 +162,11 @@ export const TransferProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         try {
           const data = JSON.parse(event.data);
           if (data.type === 'host_device_connected') {
-            setPairedPeerDevice(data.deviceLabel || 'Other Device');
+            const raw = data.deviceLabel || 'Other Device';
+            setPairedPeerRawLabel(raw);
+            setPairedPeerDevice(getSavedDeviceName(raw));
           } else if (data.type === 'host_session_ready' && data.pairingCode) {
-            setPairedPeerDevice(null);
+            setIsQrPairedSession(true);
             setIncomingAutoPairCode(data.pairingCode);
           }
         } catch {}
@@ -171,6 +209,7 @@ export const TransferProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setActiveSession(null);
     setActiveSessionRole(null);
     setActiveSessionToken(null);
+    setIsQrPairedSession(false);
     setFiles([]);
     wsClient.disconnect();
     refreshSystemStatus();
@@ -194,9 +233,12 @@ export const TransferProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         hostId,
         pairedTargetHostId,
         pairedPeerDevice,
+        isQrPairedSession,
         incomingAutoPairCode,
         clearIncomingAutoPairCode: () => setIncomingAutoPairCode(null),
         setPairedTargetHostId,
+        renamePairedPeerDevice,
+        clearPairedPeerDevice,
         refreshSystemStatus,
         refreshHistory,
         setSession,

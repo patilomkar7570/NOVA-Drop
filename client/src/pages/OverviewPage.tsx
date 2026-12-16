@@ -14,6 +14,7 @@ import {
   Copy,
   Check,
   QrCode,
+  Pencil,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { NavPage } from '../types/index.js';
@@ -26,10 +27,20 @@ interface OverviewPageProps {
 }
 
 export const OverviewPage: React.FC<OverviewPageProps> = ({ onNavigate }) => {
-  const { systemStatus, history, refreshSystemStatus, hostId, pairedPeerDevice } = useTransfers();
+  const {
+    systemStatus,
+    history,
+    refreshSystemStatus,
+    hostId,
+    pairedPeerDevice,
+    renamePairedPeerDevice,
+    clearPairedPeerDevice,
+  } = useTransfers();
   const [clearingStorage, setClearingStorage] = useState(false);
   const [clearMessage, setClearMessage] = useState<string | null>(null);
   const [copiedWifi, setCopiedWifi] = useState(false);
+  const [isRenamingDevice, setIsRenamingDevice] = useState(false);
+  const [deviceNameInput, setDeviceNameInput] = useState('');
 
   const wifiUrl = systemStatus?.localWifiUrl || (typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:3000` : 'http://localhost:3000');
   const qrPairUrl = `${wifiUrl}/?mode=send&host=${hostId}`;
@@ -96,63 +107,146 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ onNavigate }) => {
       </div>
 
       {/* Other Devices & Wi-Fi Fast Connect Bar */}
-      <div className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[#7C3AED]/30 shadow-md shadow-[#7C3AED]/5 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="flex items-start sm:items-center space-x-4">
-          <div className="w-12 h-12 rounded-xl bg-[#7C3AED]/15 border border-[#7C3AED]/30 flex items-center justify-center shrink-0 text-[#8B5CF6]">
-            <Smartphone className="w-6 h-6" />
-          </div>
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#8B5CF6]">
-                Connect Other Devices
-              </span>
-              <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse"></span>
-              {pairedPeerDevice && (
-                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981] text-[11px] font-semibold">
-                  <CheckCircle2 className="w-3 h-3" />
-                  <span>{pairedPeerDevice} paired — ready to send here</span>
-                </span>
-              )}
+      {pairedPeerDevice ? (
+        <div className="p-6 rounded-2xl bg-[#10B981]/10 border border-[#10B981]/30 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center space-x-4">
+            <div className="w-12 h-12 rounded-xl bg-[#10B981]/20 border border-[#10B981]/30 flex items-center justify-center shrink-0 text-[#10B981]">
+              <Smartphone className="w-6 h-6" />
             </div>
-            <p className="text-sm font-semibold text-[var(--text-primary)]">
-              Open on any phone, tablet, or computer on your local Wi-Fi:
-            </p>
-            <p className="text-xs text-[var(--text-muted)]">
-              Scan the QR code to pair automatically and send files right to this device, or open the link in any browser.
-            </p>
-            <div className="pt-2 flex flex-wrap items-center gap-2">
-              <div className="flex items-center space-x-2 bg-[var(--bg-card-subtle)] p-1.5 rounded-xl border border-[var(--border-subtle)]">
-                <code className="text-xs font-mono font-bold text-[#8B5CF6] px-2 truncate max-w-[220px] sm:max-w-[280px]">
-                  {wifiUrl}
-                </code>
-                <button
-                  onClick={copyWifiUrl}
-                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-semibold transition-colors shadow-sm shrink-0"
+            <div className="space-y-1">
+              <div className="flex items-center space-x-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#10B981]">
+                  Device Paired
+                </span>
+                <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse"></span>
+              </div>
+
+              {isRenamingDevice ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    renamePairedPeerDevice(deviceNameInput);
+                    setIsRenamingDevice(false);
+                  }}
+                  className="flex items-center space-x-2 pt-0.5"
                 >
-                  {copiedWifi ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedWifi ? 'Copied' : 'Copy URL'}</span>
-                </button>
+                  <input
+                    type="text"
+                    value={deviceNameInput}
+                    onChange={(e) => setDeviceNameInput(e.target.value)}
+                    placeholder="Enter device name..."
+                    autoFocus
+                    className="px-3 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[#10B981]/40 text-sm font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[#10B981]"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 rounded-lg bg-[#10B981] text-white text-xs font-semibold"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsRenamingDevice(false)}
+                    className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-card)] text-xs font-semibold text-[var(--text-muted)]"
+                  >
+                    Cancel
+                  </button>
+                </form>
+              ) : (
+                <div className="flex items-center space-x-2">
+                  <p className="text-base font-bold text-[var(--text-primary)]">
+                    Paired to {pairedPeerDevice}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeviceNameInput(pairedPeerDevice);
+                      setIsRenamingDevice(true);
+                    }}
+                    className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card)] transition-colors"
+                    title="Rename paired device"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              <p className="text-xs text-[var(--text-secondary)]">
+                Ready to receive files &amp; folders directly from {pairedPeerDevice}.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('receive')}
+              className="px-4 py-2 rounded-xl bg-[#10B981] hover:bg-[#059669] text-white text-xs font-semibold transition-colors shadow-sm"
+            >
+              Open Receive
+            </button>
+            <button
+              type="button"
+              onClick={clearPairedPeerDevice}
+              className="px-3.5 py-2 rounded-xl bg-[var(--bg-card)] hover:bg-[var(--bg-card-hover)] text-[var(--text-secondary)] text-xs font-semibold border border-[var(--border-subtle)] transition-colors"
+            >
+              Unpair
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="p-6 rounded-2xl bg-[var(--bg-card)] border border-[#7C3AED]/30 shadow-md shadow-[#7C3AED]/5 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center space-x-4">
+            <div className="w-12 h-12 rounded-xl bg-[#7C3AED]/15 border border-[#7C3AED]/30 flex items-center justify-center shrink-0 text-[#8B5CF6]">
+              <Smartphone className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#8B5CF6]">
+                  Connect Other Devices
+                </span>
+                <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse"></span>
+              </div>
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                Open on any phone, tablet, or computer on your local Wi-Fi:
+              </p>
+              <p className="text-xs text-[var(--text-muted)]">
+                Scan the QR code to pair automatically and send files right to this device, or open the link in any browser.
+              </p>
+              <div className="pt-2 flex flex-wrap items-center gap-2">
+                <div className="flex items-center space-x-2 bg-[var(--bg-card-subtle)] p-1.5 rounded-xl border border-[var(--border-subtle)]">
+                  <code className="text-xs font-mono font-bold text-[#8B5CF6] px-2 truncate max-w-[220px] sm:max-w-[280px]">
+                    {wifiUrl}
+                  </code>
+                  <button
+                    onClick={copyWifiUrl}
+                    className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-semibold transition-colors shadow-sm shrink-0"
+                  >
+                    {copiedWifi ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedWifi ? 'Copied' : 'Copy URL'}</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* Auto-Pair QR Code */}
-        <div className="flex items-center space-x-4 bg-[var(--bg-card-subtle)] p-3.5 rounded-2xl border border-[var(--border-subtle)] self-start lg:self-auto shrink-0">
-          <div className="p-2 rounded-xl bg-white shadow-sm border border-black/5">
-            <QRCodeSVG value={qrPairUrl} size={96} level="M" bgColor="#FFFFFF" fgColor="#0B0D13" />
-          </div>
-          <div className="space-y-1 max-w-[160px]">
-            <div className="flex items-center space-x-1.5 text-xs font-bold text-[var(--text-primary)]">
-              <QrCode className="w-3.5 h-3.5 text-[#8B5CF6]" />
-              <span>Scan to Pair</span>
+          {/* Auto-Pair QR Code */}
+          <div className="flex items-center space-x-4 bg-[var(--bg-card-subtle)] p-3.5 rounded-2xl border border-[var(--border-subtle)] self-start lg:self-auto shrink-0">
+            <div className="p-2 rounded-xl bg-white shadow-sm border border-black/5">
+              <QRCodeSVG value={qrPairUrl} size={96} level="M" bgColor="#FFFFFF" fgColor="#0B0D13" />
             </div>
-            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
-              Point your phone camera here to pair automatically &amp; send anything to this PC.
-            </p>
+            <div className="space-y-1 max-w-[160px]">
+              <div className="flex items-center space-x-1.5 text-xs font-bold text-[var(--text-primary)]">
+                <QrCode className="w-3.5 h-3.5 text-[#8B5CF6]" />
+                <span>Scan to Pair</span>
+              </div>
+              <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                Point your phone camera here to pair automatically &amp; send anything to this PC.
+              </p>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Metrics & Status Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

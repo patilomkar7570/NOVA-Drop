@@ -19,6 +19,8 @@ import {
   FolderOpen,
   Archive as ArchiveIcon,
   QrCode,
+  Smartphone,
+  Pencil,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -58,6 +60,9 @@ export const ReceivePage: React.FC = () => {
     systemStatus,
     hostId,
     pairedPeerDevice,
+    isQrPairedSession,
+    renamePairedPeerDevice,
+    clearPairedPeerDevice,
     incomingAutoPairCode,
     clearIncomingAutoPairCode,
   } = useTransfers();
@@ -71,6 +76,8 @@ export const ReceivePage: React.FC = () => {
   const [isDownloadingAll, setIsDownloadingAll] = useState(false);
   const [transferSuccess, setTransferSuccess] = useState(false);
   const [downloadDirHandle, setDownloadDirHandle] = useState<FileSystemDirectoryHandle | null>(null);
+  const [isRenamingDevice, setIsRenamingDevice] = useState(false);
+  const [deviceNameInput, setDeviceNameInput] = useState('');
   const dirPickerSupported = isDirectoryPickerSupported();
 
   const isReceiverSession = activeSession && activeSessionRole === 'receiver';
@@ -614,8 +621,86 @@ export const ReceivePage: React.FC = () => {
         </div>
       )}
 
-      {/* Code Entry Card (if not connected) */}
-      {!isReceiverSession && (
+      {/* Paired Device Waiting View (when paired via QR, hides pairing code & URL) */}
+      {!isReceiverSession && pairedPeerDevice && (
+        <div className="p-8 rounded-2xl bg-[var(--bg-card)] border border-[#10B981]/30 text-center space-y-5 shadow-sm">
+          <div className="w-16 h-16 rounded-2xl bg-[#10B981]/15 border border-[#10B981]/30 flex items-center justify-center mx-auto text-[#10B981]">
+            <Smartphone className="w-8 h-8" />
+          </div>
+
+          <div className="max-w-md mx-auto space-y-2">
+            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-[#10B981]/15 text-[#10B981] text-xs font-bold">
+              <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse"></span>
+              <span>Paired &amp; Ready</span>
+            </div>
+
+            {isRenamingDevice ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  renamePairedPeerDevice(deviceNameInput);
+                  setIsRenamingDevice(false);
+                }}
+                className="flex items-center justify-center space-x-2 pt-2"
+              >
+                <input
+                  type="text"
+                  value={deviceNameInput}
+                  onChange={(e) => setDeviceNameInput(e.target.value)}
+                  placeholder="Name this phone..."
+                  autoFocus
+                  className="px-3 py-2 rounded-xl bg-[var(--bg-card-subtle)] border border-[#10B981]/40 text-sm font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[#10B981]"
+                />
+                <button
+                  type="submit"
+                  className="px-3.5 py-2 rounded-xl bg-[#10B981] text-white text-xs font-semibold"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsRenamingDevice(false)}
+                  className="px-3 py-2 rounded-xl bg-[var(--bg-card-subtle)] text-xs font-semibold text-[var(--text-muted)]"
+                >
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              <div className="flex items-center justify-center space-x-2 pt-1">
+                <h3 className="text-xl font-bold text-[var(--text-primary)]">
+                  Paired to {pairedPeerDevice}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeviceNameInput(pairedPeerDevice);
+                    setIsRenamingDevice(true);
+                  }}
+                  className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card-subtle)] transition-colors"
+                  title="Name this device"
+                >
+                  <Pencil className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            <p className="text-xs text-[var(--text-muted)]">
+              Select files or folders on {pairedPeerDevice} and tap Send — they will appear here automatically.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={clearPairedPeerDevice}
+            className="px-4 py-2 rounded-xl bg-[var(--bg-card-subtle)] hover:bg-[var(--bg-card-hover)] text-[var(--text-secondary)] text-xs font-semibold border border-[var(--border-subtle)] transition-colors"
+          >
+            Unpair / Enter Code Manually
+          </button>
+        </div>
+      )}
+
+      {/* Code Entry Card (if not connected and not paired via QR) */}
+      {!isReceiverSession && !pairedPeerDevice && (
         <div className="p-8 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-card)] text-center space-y-6 shadow-sm">
           <div className="w-16 h-16 rounded-2xl bg-[#10B981]/15 border border-[#10B981]/30 flex items-center justify-center mx-auto text-[#10B981]">
             <ArrowDownLeft className="w-8 h-8" />
@@ -743,7 +828,9 @@ export const ReceivePage: React.FC = () => {
                 <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse"></span>
               </div>
               <h3 className="text-lg font-bold text-[var(--text-primary)] mt-1">
-                Connected to Sender (Code: {activeSession.pairingCode})
+                {isQrPairedSession || pairedPeerDevice
+                  ? `Paired to ${pairedPeerDevice || 'Paired Device'}`
+                  : `Connected to Sender (Code: ${activeSession.pairingCode})`}
               </h3>
               <p className="text-xs text-[var(--text-muted)] mt-0.5">
                 Local direct transfer session active. Click Accept to receive original files directly to this device.

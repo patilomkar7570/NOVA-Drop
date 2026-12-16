@@ -28,10 +28,12 @@ export const AppContent: React.FC = () => {
     if (hostParam) {
       setPairedTargetHostId(hostParam);
       const ua = navigator.userAgent || '';
-      const deviceLabel = /iPhone|iPad|iPod/i.test(ua)
-        ? 'iOS Device'
+      const deviceLabel = /iPhone/i.test(ua)
+        ? 'iPhone'
+        : /iPad/i.test(ua)
+        ? 'iPad'
         : /Android/i.test(ua)
-        ? 'Android Device'
+        ? 'Android Phone'
         : 'Other Device';
       api.pingHostDevice(hostParam, deviceLabel);
     }
